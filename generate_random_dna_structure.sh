@@ -8,7 +8,7 @@ usage() {
 target_rg_nm=100
 persistence_length_nm=50
 min_separation_nm=3
-seed=40
+seed=
 while (( $# )); do
     case $1 in
         -h|--help)
@@ -16,7 +16,7 @@ while (( $# )); do
             printf '  -rg TARGET_RG_NM              Target radius of gyration in nm\n'
             printf '  -pl PERSISTENCE_LENGTH_NM     Persistence length in nm\n'
             printf '  -ms MIN_SEPARATION_NM         Minimum separation in nm\n'
-            printf '  -s SEED                      Random seed\n'
+            printf '  -s SEED                      Random seed (default: system entropy)\n'
             printf '  Outputs go into runs/RUN_NAME under the project directory.\n'
             exit 0
             ;;
@@ -47,6 +47,10 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+if [[ -z $seed ]]; then
+    seed=$(uv run --locked python 1_make_centerline.py random-seed)
+fi
 
 sequence=sequence.dat
 attempts=200

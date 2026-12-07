@@ -5,6 +5,7 @@ from collections import defaultdict
 from itertools import product
 import math
 from pathlib import Path
+from secrets import randbits
 
 import numpy as np
 
@@ -138,6 +139,7 @@ def main():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     shapes = parser.add_subparsers(dest="shape", metavar="SHAPE", required=True)
+    shapes.add_parser("random-seed", help="print a seed from system entropy and exit")
     linear = shapes.add_parser("linear", help="straight centerline along Z",
                                description="Place points along the Z axis starting at the origin.")
     circular = shapes.add_parser("circular", help="full circle in the XY plane",
@@ -174,6 +176,9 @@ def main():
                       help="integer seed for reproducible coils (default: %(default)s, use system entropy)")
     coil.add_argument("--attempts", type=int, default=100, help="maximum number of candidate coils to try")
     args = parser.parse_args()
+    if args.shape == "random-seed":
+        print(randbits(63))
+        return
     if args.plot:
         try:
             from matplotlib import pyplot
@@ -198,6 +203,9 @@ def main():
         else:
             if args.attempts < 1:
                 raise ValueError("--attempts must be positive")
+            if args.seed is None:
+                args.seed = randbits(63)
+            print(f"Random seed: {args.seed}", flush=True)
             points = random_centerline(count, args)
         np.savetxt(args.output, points / OXDNA_LENGTH_NM, fmt="%.9f")
     except (OSError, ValueError) as error:
