@@ -60,6 +60,7 @@ if [[ $run_name == */* ]]; then
     exit 2
 fi
 run_dir="$PWD/runs/$run_name"
+created_run_dir=false
 if [[ -d $run_dir ]]; then
     printf 'Overwrite generated files in %s? [y/N] ' "$run_dir" >&2
     if ! read -r answer || [[ $answer != [yY] && $answer != [yY][eE][sS] ]]; then
@@ -69,6 +70,7 @@ if [[ -d $run_dir ]]; then
 else
     mkdir -p -- "$PWD/runs"
     mkdir -- "$run_dir"
+    created_run_dir=true
 fi
 prefix="$run_dir/$run_name"
 
@@ -80,7 +82,13 @@ uv run --locked python 1_make_centerline.py random \
     --min-separation-nm "$min_separation_nm" \
     --target-rg-nm "$target_rg_nm" \
     --seed "$seed" \
-    --output "$prefix.centerline"
+    --output "$prefix.centerline" || {
+    status=$?
+    if [[ $created_run_dir == true ]]; then
+        rmdir -- "$run_dir" 2>/dev/null || true
+    fi
+    exit "$status"
+}
 
 printf 'Generating %s.data\n' "$prefix" >&2
 uv run --locked python 2_centerline_to_data.py \
