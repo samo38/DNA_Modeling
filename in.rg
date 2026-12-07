@@ -3,8 +3,10 @@
 variable data index duplex.data
 variable rg_k index 1.0
 variable eq_steps index 10000
-variable bias_steps index 1000000
+variable restrained_eq_steps index 100000
+variable bias_steps index 10000000
 variable sample_every index 1000
+variable dump_every index 50000
 variable temperature index 0.1
 variable salt index 0.5
 variable seed index 457145
@@ -61,10 +63,15 @@ fix restraint all spring/rg ${rg_k} ${target_lj}
 thermo_style custom step temp pe ebond c_rg v_rg_nm v_error_nm
 fix rg_log all ave/time ${sample_every} 1 ${sample_every} v_rg_nm v_error_nm file ${output}.dat &
     title1 "# Restrained duplex radius of gyration" title2 "# Step Rg_nm Rg_minus_target_nm"
+
+# Let the duplex settle under the restraint before saving coordinates.
+run ${restrained_eq_steps}
+
+# Save only production frames, with a separate interval from the Rg log.
 compute quat all property/atom quatw quati quatj quatk
-dump trajectory all custom ${sample_every} ${output}.lammpstrj id mol type xu yu zu &
+dump trajectory all custom ${dump_every} ${output}.lammpstrj id mol type xu yu zu &
     c_quat[1] c_quat[2] c_quat[3] c_quat[4]
-dump_modify trajectory sort id first yes
+dump_modify trajectory sort id
 run ${bias_steps}
 
 write_data ${output}.final.data nocoeff

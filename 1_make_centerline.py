@@ -184,8 +184,11 @@ def main():
         count = len(sequence)
         if count < 2 or set(sequence) - set("ACGT"):
             raise ValueError("sequence must contain at least two bases and use only A, C, G, and T")
+        straight_points = linear_centerline(count)
+        straight_rg = radius_of_gyration(straight_points)
+        print(f"Straight centerline Rg for {count} base pairs: {straight_rg:.3f} nm", flush=True)
         if args.shape == "linear":
-            points = linear_centerline(count)
+            points = straight_points
         elif args.shape == "circular":
             if count < 3:
                 raise ValueError("a full circle requires at least three bases")

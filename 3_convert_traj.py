@@ -336,7 +336,7 @@ C1' -0.9207 1.6498 0.1654
 """
 
 
-def load_templates():
+def load_templates(hydrogens=False):
     templates = {}
     for line in TEMPLATE_DATA.strip().splitlines():
         name, *coordinates = line.split()
@@ -344,6 +344,8 @@ def load_templates():
             templates[name] = []
         else:
             element = next(character for character in name if character.isalpha())
+            if element == "H" and not hydrogens:
+                continue
             templates[next(reversed(templates))].append((name, element, tuple(map(float, coordinates))))
     return templates
 
@@ -615,7 +617,7 @@ def write_xyz(output, sites, timestep, flags, bounds, all_atom):
 def convert(args, fmt):
     if args.input.resolve() == args.output.resolve():
         raise ValueError("input and output must be different files")
-    templates = load_templates() if args.resolution == "aa" else None
+    templates = load_templates(args.add_h) if args.resolution == "aa" else None
     temporary = None
     written = 0
     try:
@@ -664,6 +666,8 @@ def main():
                         help="destination file; the .xyz or .pdb extension selects the format")
     parser.add_argument("--resolution", choices=("cg", "aa"), default="cg",
                         help="cg writes backbone and base sites; aa reconstructs all-atom DNA from templates")
+    parser.add_argument("--add_H", dest="add_h", action="store_true",
+                        help="include hydrogen atoms with --resolution aa")
     parser.add_argument("--strand-order", choices=("35", "53"), default="53",
                         help="direction of ascending nucleotide IDs within each strand")
     parser.add_argument("--circular", action="store_true",

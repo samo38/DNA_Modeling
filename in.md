@@ -1,9 +1,10 @@
 # Run from the project root: ./lmp -in in.md
 
 variable data index duplex.data
-variable eq_steps index 10000
-variable md_steps index 1000000
+variable eq_steps index 100000
+variable md_steps index 10000000
 variable sample_every index 1000
+variable dump_every index 50000
 variable temperature index 0.1
 variable salt index 0.5
 variable seed index 457145
@@ -48,15 +49,16 @@ compute rg all gyration
 variable rg_nm equal 0.8518*c_rg
 thermo ${sample_every}
 thermo_style custom step temp pe ebond c_rg v_rg_nm
-run ${eq_steps}
-
-# Record Rg as an observable during unbiased production.
+# Record Rg during equilibration and production.
 fix rg_log all ave/time ${sample_every} 1 ${sample_every} v_rg_nm file ${output}.dat &
     title1 "# Unrestrained duplex radius of gyration" title2 "# Step Rg_nm"
+run ${eq_steps}
+
+# Save coordinates only during production.
 compute quat all property/atom quatw quati quatj quatk
-dump trajectory all custom ${sample_every} ${output}.lammpstrj id mol type xu yu zu &
+dump trajectory all custom ${dump_every} ${output}.lammpstrj id mol type xu yu zu &
     c_quat[1] c_quat[2] c_quat[3] c_quat[4]
-dump_modify trajectory sort id first yes
+dump_modify trajectory sort id
 run ${md_steps}
 
 write_data ${output}.final.data nocoeff
