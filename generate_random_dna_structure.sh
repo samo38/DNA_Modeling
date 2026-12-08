@@ -53,7 +53,7 @@ if [[ -z $seed ]]; then
 fi
 
 sequence=sequence.dat
-attempts=200
+attempts=100
 run_name="rg${target_rg_nm}_pl${persistence_length_nm}_ms${min_separation_nm}_s${seed}"
 if [[ $run_name == */* ]]; then
     printf 'Run parameters cannot contain slashes.\n' >&2
@@ -112,7 +112,7 @@ write_slurm_job() {
     printf 'Generating %s\n' "$job" >&2
     {
         printf '#!/usr/bin/env bash\n'
-        printf '#SBATCH --job-name=dna-%s\n' "$mode"
+        printf '#SBATCH --job-name=D-%s%s\n' "$mode" "${target_rg_nm//[[:space:]]/}"
         cat <<'SLURM'
 #SBATCH --nodes=1
 #SBATCH --ntasks=4
