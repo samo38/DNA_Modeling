@@ -117,7 +117,6 @@ write_slurm_job() {
 #SBATCH --nodes=1
 #SBATCH --ntasks=4
 #SBATCH --cpus-per-task=1
-#SBATCH --time=04:00:00
 #SBATCH --output=slurm-%x-%j.out
 
 set -euo pipefail
