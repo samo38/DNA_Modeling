@@ -1,5 +1,4 @@
 import argparse
-from importlib import import_module
 import numpy as np
 import subprocess
 from secrets import randbits
@@ -14,7 +13,31 @@ import shutil
 #########
 
 
-centerline = import_module("1_make_centerline")
+def make_centerline(rg: float, pl: float, path: Path, attempts: int):
+    output = path / "centerline"
+    cmd = [
+        "uv",
+        "run",
+        "1_make_centerline.py",
+        "random",
+        "--sequence",
+        "sequence.dat",
+        "--persistence-length-nm",
+        str(pl),
+        "--target-rg-nm",
+        str(rg),
+        "--seed",
+        str(randbits(64)),
+        "--attempts",
+        str(attempts),
+        "--output",
+        f"{output}",
+    ]
+    subprocess.run(cmd, text=True, capture_output=True)
+    if output.exists():
+        return True
+    else:
+        return False
 
 
 def centerline_pdb(path: Path):
@@ -110,11 +133,7 @@ parser.add_argument(
     "--attempts",
     type=int,
     default=100,
-    help="Maximum number of candidate chains per persistence length, shared across Rg targets",
-)
-parser.add_argument(
-    "--rg-tolerance-nm", type=centerline.positive_float, default=5.0,
-    help="Maximum difference between measured and target Rg in nm",
+    help="Number of attempts to make a centerline",
 )
 
 args = parser.parse_args()
@@ -124,6 +143,7 @@ if path.exists():
     print(f"{path} exist!")
     print("please rename it first")
     sys.exit(1)
+path.mkdir()
 
 rg_min = args.rg_min
 rg_max = args.rg_max
@@ -133,67 +153,44 @@ pl_min = args.pl_min
 pl_max = args.pl_max
 pl_num = args.pl_num
 
-if not np.isfinite([rg_min, rg_max]).all() or not 0 < rg_min <= rg_max or rg_num <= 0:
+if rg_min <= 0 or rg_max <= 0 or rg_num <= 0:
     print("BAD --rg input")
     sys.exit(1)
 
-if not np.isfinite([pl_min, pl_max]).all() or not 0 < pl_min <= pl_max or pl_num <= 0:
+if pl_min <= 0 or pl_max <= 0 or pl_num <= 0:
     print("BAD --pl input")
     sys.exit(1)
 
 if args.attempts < 1:
-    print("BAD --attempts")
+    print("BAD --attemps")
     sys.exit(1)
 
-sequence = "".join(Path("sequence.dat").read_text().split()).upper()
-count = len(sequence)
-if count < 2 or set(sequence) - set("ACGT"):
-    parser.error("sequence must contain at least two bases and use only A, C, G, and T")
-max_rg = centerline.radius_of_gyration(centerline.linear_centerline(count))
-tolerance = args.rg_tolerance_nm
-targets = np.unique(np.linspace(rg_min, rg_max, rg_num))
-feasible = [rg for rg in targets if rg - tolerance <= max_rg]
-for rg in targets:
-    if rg - tolerance > max_rg:
-        print(f"Skipping Rg {rg:g} nm for all PL values; straight-chain bound is {max_rg:.3f} nm.")
-if not feasible:
-    sys.exit(0)
+rg_list = np.linspace(rg_min, rg_max, rg_num)
+pl_list = np.linspace(pl_min, pl_max, pl_num)
 
-pl_list = np.unique(np.linspace(pl_min, pl_max, pl_num))
-path.mkdir()
+rg_pl = []
+for rg in rg_list:
+    for pl in pl_list:
+        rg_pl.append([rg, pl])
+
+num_pairs = len(rg_pl)
 num_pdb = 0
 
-for pl in pl_list:
-    pending = list(feasible)
-    rng = np.random.default_rng(randbits(64))
-    print(f"PL {pl:g} nm: searching for {len(pending)} Rg targets", flush=True)
-    for attempt in range(1, args.attempts + 1):
-        try:
-            points = centerline.grow_random_chain(count, pl, 3.0, rng)
-        except ValueError as error:
-            print(f"  Cannot generate candidates: {error}")
-            break
-        if points is None:
+for ii in range(num_pairs):
+    rg, pl = rg_pl[ii]
+    print(f"{ii + 1}/{num_pairs} - RG = {rg:.3f}, PL = {pl:.3f}", end=" ", flush=True)
+    file_path = path / f"rg{rg}_pl{pl}.pdb"
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        if not make_centerline(rg, pl, tmp_path, args.attempts):
+            print("Failed")
             continue
-        measured_rg = centerline.radius_of_gyration(points)
-        rg = min(pending, key=lambda target: abs(target - measured_rg))
-        if abs(rg - measured_rg) > tolerance:
+        if not centerline_pdb(tmp_path):
+            print("Failed")
             continue
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            tmp_path = Path(tmp_dir)
-            np.savetxt(tmp_path / "centerline", points / centerline.OXDNA_LENGTH_NM, fmt="%.9f")
-            if centerline_pdb(tmp_path):
-                shutil.copy(tmp_path / "data.pdb", path / f"rg{rg}_pl{pl}.pdb")
-                num_pdb += 1
-                print(f"  Rg {rg:g} nm: saved {measured_rg:.3f} nm on attempt {attempt}", flush=True)
-            else:
-                print(f"  Rg {rg:g} nm: conversion failed", flush=True)
-        pending.remove(rg)
-        if not pending:
-            break
-    if pending:
-        missing = ", ".join(f"{rg:g}" for rg in pending)
-        print(f"  No match in {attempt} attempts for Rg targets (nm): {missing}", flush=True)
+        shutil.copy(tmp_path / "data.pdb", file_path)
+        num_pdb += 1
+        print(f"Succeed, {num_pdb}")
 
 if num_pdb == 0:
     path.rmdir()
